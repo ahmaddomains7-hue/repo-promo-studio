@@ -1,0 +1,6 @@
+{
+  "name": "SendCMS Promo Studio",
+  "description": "1080x1920 GitHub scroll promo video builder and MP4 exporter for DashingMZA/sendcms with Gemini TTS voiceover.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
