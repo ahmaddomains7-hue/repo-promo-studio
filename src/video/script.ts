@@ -1,31 +1,6 @@
-export interface CaptionChunk {
-  id: string;
-  text: string;
-  keywords: string[];
-  beat:
-    | "hook"
-    | "name"
-    | "platforms"
-    | "differentiator"
-    | "tech-setup"
-    | "features"
-    | "proof"
-    | "cta"
-    | "end-card";
-  /** Default duration in seconds before real Gemini TTS clip lengths replace it */
-  defaultSpeechSec: number;
-  /** Silence gap after this chunk (skill specifies ~0.4-0.5s) */
-  pauseAfterSec: number;
-  /** Whether to draw floating caption text (hidden on black end card like reference) */
-  showCaption: boolean;
-}
+import type { CaptionChunk, RepoMetadata, RepoVideoPlan, TimedChunk } from "./types.ts";
 
-export interface TimedChunk extends CaptionChunk {
-  startSec: number;
-  endSec: number;
-  speechEndSec: number;
-  wavBase64?: string;
-}
+export type { CaptionChunk, TimedChunk };
 
 export const DEFAULT_SCRIPT_CHUNKS: CaptionChunk[] = [
   {
@@ -237,6 +212,102 @@ export const DEFAULT_SCRIPT_CHUNKS: CaptionChunk[] = [
   },
 ];
 
+export const DEFAULT_SENDCMS_VIDEO_PLAN: RepoVideoPlan = {
+  displayTitle: "SendCMS — a contact-form backend for any website",
+  tagline:
+    "A centralized contact-form backend for static and modern websites — Astro, Hugo, Next.js, WordPress, or plain HTML. Register your domain, create a form, paste one script tag, and every submission lands in a dashboard inbox with spam filtering and email notifications. No server code on your site, no API keys.",
+  badges: [
+    { label: "version", value: "0.0.1", color: "#007EC6" },
+    { label: "license", value: "MIT", color: "#44CC11" },
+  ],
+  featuresTitle: "Key Features",
+  features: [
+    ["Domain Verification", "DNS TXT record, HTML meta tag, or verification file"],
+    ["Form Builder", "Configurable fields, validation & ready-made embed snippets"],
+    ["Submission API", "Origin allowlist, honeypot, Turnstile, rate limits & idempotency"],
+    ["Vanilla-TS SDK", "7 KB esbuild script tag + automatic no-JS form fallback"],
+    ["Dashboard Inbox", "Full-text search, status filters & bulk triage actions"],
+    ["Email Retries", "Outbox queue with Resend delivery & SMTP fallback"],
+    ["Admin Auth", "Better Auth 1.7 OAuth (Google, GitHub, Facebook) + email"],
+  ],
+  codeSnippetTitle: "Embed on your site",
+  codeLines: [
+    '<script src="https://sendcms.bond/forms/v1.js"',
+    '  data-user-id="YOUR_USER_ID" data-form-id="YOUR_FORM_ID"></script>',
+    "<form data-cms-form>",
+    '  <input name="name" placeholder="Your name" required />',
+    '  <input name="email" type="email" placeholder="you@example.com" required />',
+    '  <textarea name="message" placeholder="Your message" required></textarea>',
+    '  <button type="submit">Send</button>',
+    "</form>",
+  ],
+  platformsTitle: "Supported Platforms & Guides",
+  platformsHeaders: ["Platform", "Target", "Guide / Mode", "Benefit"],
+  platformsRows: [
+    ["Astro", "Static & SSR sites", "docs/embed-astro.md", "No server code"],
+    ["Hugo", "Static site generator", "docs/embed-hugo.md", "No-JS fallback"],
+    ["Next.js", "App & Pages Router", "docs/embed-nextjs.md", "7 KB SDK"],
+    ["WordPress", "Drop-in HTML + script", "Origin allowlist", "No API keys"],
+    ["Plain HTML", "Any static host", "docs/embed-html.md", "One script tag"],
+  ],
+  techStackTitle: "Tech stack",
+  techStackRows: [
+    ["Framework", "Next.js 16 App Router"],
+    ["Database", "PostgreSQL (Prisma)"],
+    ["ORM", "Prisma 7"],
+    ["Admin auth", "Better Auth 1.7 (Google / GitHub / Facebook OAuth + email)"],
+    ["Email", "Resend (or SMTP fallback)"],
+    ["UI", "shadcn/ui + Tailwind v4"],
+    ["Validation", "Zod"],
+    ["SDK", "Vanilla TS → esbuild (7 KB)"],
+    ["Tests", "Vitest"],
+  ],
+  setupTitle: "Quick start & Technical setup",
+  setupCodeLines: [
+    "# 1. Install",
+    "pnpm install",
+    "# 2. Configure .env (PostgreSQL, Better Auth, Resend)",
+    "cp .env.example .env",
+    "# 3. Database generate & migrate",
+    "pnpm db:generate && pnpm db:migrate",
+    "# 4. Build 7 KB SDK bundle + start dev server",
+    "pnpm dev",
+  ],
+  envTitle: "Environment variables & Deployment",
+  envRows: [
+    ["DATABASE_URL", "PostgreSQL connection string (?sslmode=verify-full)"],
+    ["BETTER_AUTH_SECRET", "Better Auth 32-byte secret (no fallback)"],
+    ["BETTER_AUTH_URL", "Public app URL for OAuth callbacks"],
+    ["RESEND_API_KEY", "Resend API key for email notifications & retries"],
+    ["CRON_SECRET", "Bearer token for email-outbox cron"],
+    ["Deploy Targets", "Vercel · Cloudflare Workers (wrangler.jsonc)"],
+  ],
+  watermarkText: "sendcms.bond",
+  starLabel: "7 stars",
+  chunks: DEFAULT_SCRIPT_CHUNKS,
+};
+
+export function formatStarLabel(stars: number): string {
+  if (stars >= 1000) {
+    return `${Math.floor(stars / 1000)}k stars`;
+  }
+  return `${stars} ${stars === 1 ? "star" : "stars"}`;
+}
+
+export function formatWatermarkHost(repo: RepoMetadata): string {
+  const raw = (repo.homepage || "").trim();
+  if (raw) {
+    try {
+      const url = new URL(raw.startsWith("http") ? raw : `https://${raw}`);
+      return url.hostname.replace(/^www\./, "") || `github.com/${repo.fullName}`;
+    } catch {
+      const cleaned = raw.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+      if (cleaned) return cleaned;
+    }
+  }
+  return `github.com/${repo.fullName}`;
+}
+
 export interface TimelinePlan {
   chunks: TimedChunk[];
   endCardStartSec: number;
@@ -268,7 +339,9 @@ export function buildTimelinePlan(
   }
 
   const endCardChunk = timed.find((c) => c.beat === "end-card");
-  const endCardStartSec = endCardChunk ? endCardChunk.startSec - 0.12 : Math.max(0, cursor - 1.5);
+  const endCardStartSec = endCardChunk
+    ? Math.max(0.5, endCardChunk.startSec - 0.12)
+    : Math.max(0.5, cursor - 1.5);
   const totalDurationSec = Math.max(cursor + 0.15, endCardStartSec + 1.45);
 
   return {
